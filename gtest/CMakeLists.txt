@@ -397,6 +397,31 @@ if (NOT WIN32 AND UPNP_BUILD_STATIC)
 		PROPERTIES RESOURCE_LOCK upnp_stack)
 endif()
 
+# regression test — a search reply must have the ST of the search, not only its
+# beginning; ssdp_handle_ctrlpt_msg() is internal, so only the static variant.
+if (NOT WIN32 AND UPNP_BUILD_STATIC)
+	add_executable(test_ssdp_search_target-static test_ssdp_search_target.cpp)
+	target_link_libraries(test_ssdp_search_target-static PRIVATE upnp_static GTest::gtest)
+	target_include_directories(test_ssdp_search_target-static PRIVATE
+		${CMAKE_CURRENT_SOURCE_DIR}/../upnp/src/inc/
+		${CMAKE_CURRENT_SOURCE_DIR}/../upnp/src/threadutil/
+	)
+	if(HAVE_MACRO_PREFIX_MAP)
+		target_compile_options(test_ssdp_search_target-static
+			PRIVATE -fmacro-prefix-map=${CMAKE_SOURCE_DIR}/=
+		)
+	endif()
+	gtest_add_tests(
+		TARGET test_ssdp_search_target-static
+		TEST_PREFIX test-upnp-
+		TEST_SUFFIX -static
+		TEST_LIST GTEST_test_ssdp_search_target_static
+	)
+	# This test starts the UPnP stack, see UPNP_Add_Unit_Test.
+	set_tests_properties(${GTEST_test_ssdp_search_target_static}
+		PROPERTIES RESOURCE_LOCK upnp_stack)
+endif()
+
 # regression test — a recvfrom() error that is not fatal must not make
 # readFromSSDPSocket() fail; it is internal, so only the static variant.
 if (NOT WIN32 AND UPNP_BUILD_STATIC)
