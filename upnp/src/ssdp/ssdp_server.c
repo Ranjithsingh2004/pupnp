@@ -753,6 +753,33 @@ static void free_ssdp_event_handler_data(
 }
 
 /*!
+ * \brief Checks that a HOST header holds one of the SSDP multicast addresses.
+ *
+ * The port may be left out: the receiver then has to assume the default SSDP
+ * port (UPnP Device Architecture 2.0, sections 1.2.2 and 1.3.2).
+ *
+ * \return 1 if it does, else 0.
+ */
+static int is_ssdp_host(
+	/*! [in] Value of the HOST header. */
+	const memptr *host)
+{
+	static const char port[] = ":1900";
+	const size_t port_len = sizeof(port) - 1;
+	memptr addr = *host;
+
+	if (addr.length > port_len &&
+		strncmp(addr.buf + addr.length - port_len, port, port_len) ==
+			0) {
+		addr.length -= port_len;
+	}
+
+	return memptr_cmp(&addr, "239.255.255.250") == 0 ||
+	       memptr_cmp_nocase(&addr, "[FF02::C]") == 0 ||
+	       memptr_cmp_nocase(&addr, "[FF05::C]") == 0;
+}
+
+/*!
  * \brief Does some quick checking of the ssdp msg.
  *
  * \return 1 if msg is valid, else 0.
@@ -780,12 +807,7 @@ static UPNP_INLINE int valid_ssdp_msg(
 		}
 		/* check HOST header */
 		if (httpmsg_find_hdr(hmsg, HDR_HOST, &hdr_value) == NULL ||
-			(memptr_cmp(&hdr_value, "239.255.255.250:1900") != 0 &&
-				memptr_cmp(&hdr_value, "[FF02::C]:1900") != 0 &&
-				memptr_cmp(&hdr_value, "[ff02::c]:1900") != 0 &&
-				memptr_cmp(&hdr_value, "[FF05::C]:1900") != 0 &&
-				memptr_cmp(&hdr_value, "[ff05::c]:1900") !=
-					0)) {
+			!is_ssdp_host(&hdr_value)) {
 			UpnpPrintf(UPNP_INFO,
 				SSDP,
 				__FILE__,
