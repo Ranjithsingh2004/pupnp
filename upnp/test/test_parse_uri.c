@@ -35,7 +35,17 @@ struct test_case
 };
 
 #define TEST_INVALID_PORT(URI_VALUE) \
-	{.uri = URI_VALUE, .expected = UPNP_E_INVALID_URL, .line = __LINE__}
+	{ \
+		.uri = URI_VALUE, .expected = UPNP_E_INVALID_URL, \
+		.line = __LINE__ \
+	}
+
+#define TEST_URL(URI_VALUE, EXPECTED) \
+	{ \
+		.uri = URI_VALUE, .expected = EXPECTED, .line = __LINE__ \
+	}
+
+#define LABEL_50 "a123456789b123456789c123456789d123456789e12345678."
 
 static int run_test(const struct test_case *tc)
 {
@@ -340,6 +350,30 @@ int main(void)
 		TEST_INVALID_PORT("http://127.0.0.1:131073/"),
 		TEST_INVALID_PORT("http://127.0.0.1:-1/"),
 		TEST_INVALID_PORT("http://127.0.0.1:-65535/"),
+		/* A path after an authority has to begin with a '/': these used
+		 * to be taken as host 192.0.2.1, or [2001:db8::1], with the
+		 * rest of the authority as the path. */
+		TEST_URL("http://192.0.2.1@example.com/", UPNP_E_INVALID_URL),
+		TEST_URL(
+			"http://192.0.2.1:80@example.com/", UPNP_E_INVALID_URL),
+		TEST_URL("http://192.0.2.1:80abc/", UPNP_E_INVALID_URL),
+		TEST_URL("http://192.0.2.1_example.com/", UPNP_E_INVALID_URL),
+		TEST_URL(
+			"http://[2001:db8::1]example.com/", UPNP_E_INVALID_URL),
+		/* A host that does not fit in the buffer of parse_hostport()
+		 * was cut, and the rest of it taken as the path. */
+		TEST_URL("http://" LABEL_50 LABEL_50 LABEL_50 LABEL_50
+				 LABEL_50 LABEL_50 "example.com/",
+			UPNP_E_INVALID_URL),
+		TEST_URL("http://192.0.2.1", HTTP_SUCCESS),
+		TEST_URL("http://192.0.2.1:80/a@b", HTTP_SUCCESS),
+		TEST_URL("http://192.0.2.1?a", HTTP_SUCCESS),
+		TEST_URL("http://192.0.2.1:80#a", HTTP_SUCCESS),
+		TEST_URL("http://[2001:db8::1]/", HTTP_SUCCESS),
+		/* An entry of a GENA CALLBACK header: the URL ends at the '>'.
+		 */
+		TEST_URL("http://192.0.2.1:80><http://192.0.2.2/>",
+			HTTP_SUCCESS),
 	};
 
 #ifdef _WIN32
