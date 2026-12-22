@@ -397,6 +397,28 @@ if (NOT WIN32 AND UPNP_BUILD_STATIC)
 		PROPERTIES RESOURCE_LOCK upnp_stack)
 endif()
 
+# regression test — a device or service type that contains ":all" or
+# ":rootdevice" is not a search for all or for root devices;
+# ssdp_request_type1() is internal, so only the static variant.
+if (NOT WIN32 AND UPNP_BUILD_STATIC)
+	add_executable(test_ssdp_request_type-static test_ssdp_request_type.cpp)
+	target_link_libraries(test_ssdp_request_type-static PRIVATE upnp_static GTest::gtest)
+	target_include_directories(test_ssdp_request_type-static PRIVATE
+		${CMAKE_CURRENT_SOURCE_DIR}/../upnp/src/inc/
+		${CMAKE_CURRENT_SOURCE_DIR}/../upnp/src/threadutil/
+	)
+	if(HAVE_MACRO_PREFIX_MAP)
+		target_compile_options(test_ssdp_request_type-static
+			PRIVATE -fmacro-prefix-map=${CMAKE_SOURCE_DIR}/=
+		)
+	endif()
+	gtest_add_tests(
+		TARGET test_ssdp_request_type-static
+		TEST_PREFIX test-upnp-
+		TEST_SUFFIX -static
+	)
+endif()
+
 # regression test — a recvfrom() error that is not fatal must not make
 # readFromSSDPSocket() fail; it is internal, so only the static variant.
 if (NOT WIN32 AND UPNP_BUILD_STATIC)
