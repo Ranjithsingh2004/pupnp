@@ -105,6 +105,77 @@ TEST_F(GenaValidateDeliveryUrlsTest, public_delivery_url_rejected)
 	EXPECT_EQ(gena_validate_delivery_urls(&info_, &url_list_), -1);
 }
 
+// IPv6: the delivery URL has to be in the network of the interface address of
+// the same scope, link-local or ULA/GUA.
+//
+// gena_validate_delivery_urls() rejected every delivery URL unless the
+// interface had an address of both scopes, so a host with only a link-local
+// address, as on a network without an IPv6 router, refused all IPv6
+// subscriptions.
+class GenaValidateDeliveryUrlsIpv6Test : public ::testing::Test
+{
+protected:
+	void SetUp() override { SetInterface("", 0, "", 0); }
+
+	void TearDown() override { SetInterface("", 0, "", 0); }
+
+	static void SetInterface(const char *lla,
+		unsigned lla_prefix,
+		const char *ula_gua,
+		unsigned ula_gua_prefix)
+	{
+		strncpy(gIF_IPV6, lla, sizeof(gIF_IPV6) - 1);
+		gIF_IPV6_PREFIX_LENGTH = lla_prefix;
+		strncpy(gIF_IPV6_ULA_GUA,
+			ula_gua,
+			sizeof(gIF_IPV6_ULA_GUA) - 1);
+		gIF_IPV6_ULA_GUA_PREFIX_LENGTH = ula_gua_prefix;
+	}
+
+	static int Validate(const char *delivery_ip)
+	{
+		SOCKINFO info{};
+		info.foreign_sockaddr.ss_family = AF_INET6;
+		uri_type url{};
+		auto *sa = reinterpret_cast<struct sockaddr_in6 *>(
+			&url.hostport.IPaddress);
+		sa->sin6_family = AF_INET6;
+		EXPECT_EQ(inet_pton(AF_INET6, delivery_ip, &sa->sin6_addr), 1);
+		URL_list list{};
+		list.size = 1;
+		list.parsedURLs = &url;
+		return gena_validate_delivery_urls(&info, &list);
+	}
+};
+
+TEST_F(GenaValidateDeliveryUrlsIpv6Test, both_scopes)
+{
+	SetInterface("fe80::1", 64, "2001:db8:0:1::1", 64);
+	EXPECT_EQ(Validate("fe80::2"), 0);
+	EXPECT_EQ(Validate("2001:db8:0:1::2"), 0);
+	EXPECT_EQ(Validate("2001:db8:0:2::2"), -1);
+}
+
+TEST_F(GenaValidateDeliveryUrlsIpv6Test, link_local_only)
+{
+	SetInterface("fe80::1", 64, "", 0);
+	EXPECT_EQ(Validate("fe80::2"), 0);
+	EXPECT_EQ(Validate("2001:db8:0:1::2"), -1);
+}
+
+TEST_F(GenaValidateDeliveryUrlsIpv6Test, ula_gua_only)
+{
+	SetInterface("", 0, "2001:db8:0:1::1", 64);
+	EXPECT_EQ(Validate("2001:db8:0:1::2"), 0);
+	EXPECT_EQ(Validate("fe80::2"), -1);
+}
+
+TEST_F(GenaValidateDeliveryUrlsIpv6Test, no_address)
+{
+	EXPECT_EQ(Validate("fe80::2"), -1);
+	EXPECT_EQ(Validate("2001:db8:0:1::2"), -1);
+}
+
 int main(int argc, char **argv)
 {
 	::testing::InitGoogleTest(&argc, argv);
