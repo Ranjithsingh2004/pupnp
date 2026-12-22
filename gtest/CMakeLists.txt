@@ -397,6 +397,32 @@ if (NOT WIN32 AND UPNP_BUILD_STATIC)
 		PROPERTIES RESOURCE_LOCK upnp_stack)
 endif()
 
+# regression test — UpnpGetIfInfo() must prefer an IPv6 ULA over a GUA in
+# whatever order they are listed; gives it the addresses through the GNU ld/lld
+# --wrap option, so Linux only, and internal, so only the static variant.
+if (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND UPNP_BUILD_STATIC)
+	add_executable(test_upnpapi_ifinfo-static test_upnpapi_ifinfo.cpp)
+	target_link_libraries(test_upnpapi_ifinfo-static PRIVATE upnp_static GTest::gtest)
+	target_link_options(test_upnpapi_ifinfo-static PRIVATE
+		-Wl,--wrap=getifaddrs
+		-Wl,--wrap=freeifaddrs
+	)
+	target_include_directories(test_upnpapi_ifinfo-static PRIVATE
+		${CMAKE_CURRENT_SOURCE_DIR}/../upnp/src/inc/
+		${CMAKE_CURRENT_SOURCE_DIR}/../upnp/src/threadutil/
+	)
+	if(HAVE_MACRO_PREFIX_MAP)
+		target_compile_options(test_upnpapi_ifinfo-static
+			PRIVATE -fmacro-prefix-map=${CMAKE_SOURCE_DIR}/=
+		)
+	endif()
+	gtest_add_tests(
+		TARGET test_upnpapi_ifinfo-static
+		TEST_PREFIX test-upnp-
+		TEST_SUFFIX -static
+	)
+endif()
+
 # regression test — a recvfrom() error that is not fatal must not make
 # readFromSSDPSocket() fail; it is internal, so only the static variant.
 if (NOT WIN32 AND UPNP_BUILD_STATIC)
