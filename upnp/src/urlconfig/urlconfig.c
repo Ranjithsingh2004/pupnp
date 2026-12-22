@@ -428,6 +428,7 @@ int configure_urlbase(IXML_Document *doc,
 	/* xml doc to str */
 	xml_str = ixmlPrintDocument(doc);
 	if (xml_str == NULL) {
+		err_code = UPNP_E_OUTOF_MEMORY;
 		goto error_handler;
 	}
 
