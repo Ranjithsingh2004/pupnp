@@ -94,7 +94,7 @@ static int get_range(const char *ip,
 	return status;
 }
 
-/* expect_status 416 or 206, and the exact Content-Range line. */
+/* expect_status 200, 206 or 416, and the exact Content-Range line. */
 static int check_range(const char *ip,
 	unsigned short port,
 	const char *range,
@@ -200,6 +200,16 @@ int main(void)
 			"Content-Range: bytes */6");
 		err |= check_range(
 			ip, port, "bytes=6-", 416, "Content-Range: bytes */6");
+		/* The name of the unit is case insensitive. */
+		err |= check_range(ip,
+			port,
+			"Bytes=0-2",
+			206,
+			"Content-Range: bytes 0-2/6");
+		/* Any other unit: the header is ignored, the reply is 200. */
+		err |= check_range(ip, port, "items=0-2", 200, "");
+		err |= check_range(ip, port, "kilobytes=0-2", 200, "");
+		err |= check_range(ip, port, "bytesx=0-2", 200, "");
 	}
 
 	UpnpFinish();
