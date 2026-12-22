@@ -11,6 +11,11 @@
 // the call in urlconfig.c goes through the wrapper below, which fails it once
 // when armed. The parser builds its text nodes with
 // ixmlDocument_createTextNodeEx(), so parsing the description is unaffected.
+//
+// configure_urlbase() had the same problem when ixmlPrintDocument() fails:
+// err_code still held the success of the step before, so the registration of
+// the device went on without a description document in the web server.
+// ixmlPrintDocument() is wrapped in the same way.
 
 #include "upnp.h"
 #include "gtest/gtest.h"
@@ -24,6 +29,8 @@ IXML_Node *__real_ixmlDocument_createTextNode(
 	IXML_Document *doc, const char *data);
 IXML_Node *__wrap_ixmlDocument_createTextNode(
 	IXML_Document *doc, const char *data);
+DOMString __real_ixmlPrintDocument(IXML_Document *doc);
+DOMString __wrap_ixmlPrintDocument(IXML_Document *doc);
 }
 
 #include <netinet/in.h>
@@ -33,6 +40,7 @@ namespace
 {
 
 bool fail_text_node = false;
+bool fail_print = false;
 
 } // namespace
 
@@ -45,6 +53,16 @@ IXML_Node *__wrap_ixmlDocument_createTextNode(
 	}
 
 	return __real_ixmlDocument_createTextNode(doc, data);
+}
+
+DOMString __wrap_ixmlPrintDocument(IXML_Document *doc)
+{
+	if (fail_print) {
+		fail_print = false;
+		return nullptr;
+	}
+
+	return __real_ixmlPrintDocument(doc);
 }
 
 namespace
@@ -85,6 +103,36 @@ TEST(UrlConfigOomTestSuite, urlbase_text_node_failure_is_not_success)
 	EXPECT_NE(ret, UPNP_E_SUCCESS);
 	/* What GetDescDocumentAndURL() does when configure_urlbase()
 	 * reports a failure. */
+	ixmlDocument_free(doc);
+}
+
+TEST(UrlConfigOomTestSuite, print_failure_is_not_success)
+{
+	IXML_Document *doc = nullptr;
+	struct sockaddr_in addr;
+	char docURL[LINE_SIZE];
+	int ret;
+	bool print_failed;
+
+	ASSERT_EQ(ixmlParseBufferEx(kDesc, &doc), IXML_SUCCESS);
+	ASSERT_NE(doc, nullptr);
+
+	memset(&addr, 0, sizeof addr);
+	addr.sin_family = AF_INET;
+	addr.sin_port = htons(49152);
+	addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+
+	fail_print = true;
+	ret = configure_urlbase(doc,
+		reinterpret_cast<struct sockaddr *>(&addr),
+		"description.xml",
+		time(nullptr),
+		docURL);
+	print_failed = !fail_print;
+	fail_print = false;
+
+	ASSERT_TRUE(print_failed);
+	EXPECT_EQ(ret, UPNP_E_OUTOF_MEMORY);
 	ixmlDocument_free(doc);
 }
 

@@ -590,6 +590,7 @@ if (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND UPNP_BUILD_STATIC AND UPNP_ENABLE_DEV
 	target_link_libraries(test_urlconfig_oom-static PRIVATE upnp_static GTest::gtest)
 	target_link_options(test_urlconfig_oom-static PRIVATE
 		-Wl,--wrap=ixmlDocument_createTextNode
+		-Wl,--wrap=ixmlPrintDocument
 	)
 	target_include_directories(test_urlconfig_oom-static PRIVATE
 		${CMAKE_CURRENT_SOURCE_DIR}/../upnp/src/inc/
