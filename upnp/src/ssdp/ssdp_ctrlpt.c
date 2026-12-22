@@ -352,29 +352,16 @@ void ssdp_handle_ctrlpt_msg(
 						   SSDP_ROOTDEVICE);
 					break;
 				case SSDP_DEVICEUDN:
-					matched = !strncmp(
-						searchArg->searchTarget,
-						hdr_value.buf,
-						hdr_value.length);
+				case SSDP_DEVICETYPE:
+				case SSDP_SERVICE:
+					/* The ST of a reply is the ST of the
+					 * search it answers. */
+					matched =
+						memptr_cmp_nocase(&hdr_value,
+							searchArg
+								->searchTarget) ==
+						0;
 					break;
-				case SSDP_DEVICETYPE: {
-					size_t m = min(hdr_value.length,
-						strlen(searchArg->searchTarget));
-					matched = !strncmp(
-						searchArg->searchTarget,
-						hdr_value.buf,
-						m);
-					break;
-				}
-				case SSDP_SERVICE: {
-					size_t m = min(hdr_value.length,
-						strlen(searchArg->searchTarget));
-					matched = !strncmp(
-						searchArg->searchTarget,
-						hdr_value.buf,
-						m);
-					break;
-				}
 				default:
 					matched = 0;
 					break;
