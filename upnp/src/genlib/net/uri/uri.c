@@ -818,6 +818,15 @@ int parse_uri(const char *in, size_t max, uri_type *out)
 				 max - (size_t)begin_path,
 				 &out->pathquery) +
 			 (size_t)begin_path;
+	/* After an authority the path is empty or begins with a '/' (RFC 3986,
+	 * section 3.3). Anything else means that parse_hostport() stopped in
+	 * the middle of the authority: "http://192.0.2.1@example.com/" would
+	 * otherwise pass for a URL of host 192.0.2.1. */
+	if (out->hostport.text.size && out->pathquery.size &&
+		out->pathquery.buff[0] != '/' &&
+		out->pathquery.buff[0] != '?') {
+		return UPNP_E_INVALID_URL;
+	}
 	if (out->pathquery.size && out->pathquery.buff[0] == '/') {
 		out->path_type = ABS_PATH;
 	}
