@@ -4143,6 +4143,7 @@ int UpnpGetIfInfo(const char *IfName)
 	int valid_v4_addr_found = 0;
 	int valid_v6_addr_found = 0;
 	int valid_v6ulagua_addr_found = 0;
+	int ula_found = 0;
 
 	/* Copy interface name, if it was provided. */
 	if (IfName != NULL) {
@@ -4231,11 +4232,12 @@ int UpnpGetIfInfo(const char *IfName)
 					(struct sockaddr_in6 *)(ifa
 							->ifa_netmask));
 				valid_v6ulagua_addr_found = 1;
+				ula_found = 1;
 			} else if (IN6_IS_ADDR_GLOBAL(
 					   &((struct sockaddr_in6 *)(ifa
 							     ->ifa_addr))
 						   ->sin6_addr) &&
-				   strlen(gIF_IPV6_ULA_GUA) == (size_t)0) {
+				   !ula_found) {
 				/* got a GUA, should store it
 				 * while no ULA is found */
 				memcpy(&v6ulagua_addr,
