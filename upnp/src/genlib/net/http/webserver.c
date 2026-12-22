@@ -933,7 +933,7 @@ static int GetNextRange(
 
 /*!
  * \brief Fills in the Offset, read size and contents to send out as an HTTP
- * Range Response.
+ * Range Response. A range that has to be ignored leaves IsRangeActive at 0.
  *
  * \return
  * \li \c HTTP_BAD_REQUEST
@@ -950,6 +950,7 @@ static int CreateHTTPRangeResponseHeader(
 	   stored. */
 	struct SendInstruction *Instr)
 {
+	const size_t unit_len = strlen("bytes");
 	off_t FirstByte, LastByte;
 	char *RangeInput;
 	char *Ptr;
@@ -963,11 +964,20 @@ static int CreateHTTPRangeResponseHeader(
 	if (!RangeInput)
 		return HTTP_INTERNAL_SERVER_ERROR;
 	/* Content-Range: bytes 222-3333/4000  HTTP_PARTIAL_CONTENT */
-	if (StrStr(RangeInput, "bytes") == NULL ||
-		(Ptr = StrStr(RangeInput, "=")) == NULL) {
+	Ptr = strchr(RangeInput, '=');
+	if (Ptr == NULL) {
 		free(RangeInput);
 		Instr->IsRangeActive = 0;
 		return HTTP_BAD_REQUEST;
+	}
+	/* A range in a unit other than bytes has to be ignored (RFC 9110,
+	 * section 14.2): the whole file is sent. */
+	if (strncasecmp(RangeInput, "bytes", unit_len) != 0 ||
+		RangeInput + unit_len + strspn(RangeInput + unit_len, " \t") !=
+			Ptr) {
+		free(RangeInput);
+		Instr->IsRangeActive = 0;
+		return HTTP_OK;
 	}
 	/* Jump = */
 	Ptr = Ptr + 1;
