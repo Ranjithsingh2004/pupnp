@@ -324,6 +324,23 @@ if(UPNP_BUILD_STATIC)
 	)
 endif()
 
+# A search request which arrives during a reply must not get lost.  Raw sockets,
+# see above.
+UPNP_Add_Unit_Test(test-upnp-ssdp-search-after-reply
+	test_ssdp_search_after_reply.c)
+if(UPNP_BUILD_SHARED)
+	target_link_libraries(test-upnp-ssdp-search-after-reply PRIVATE
+		$<$<BOOL:${SOCKET_LIBRARY}>:${SOCKET_LIBRARY}>
+		$<$<BOOL:${NSL_LIBRARY}>:${NSL_LIBRARY}>
+	)
+endif()
+if(UPNP_BUILD_STATIC)
+	target_link_libraries(test-upnp-ssdp-search-after-reply-static PRIVATE
+		$<$<BOOL:${SOCKET_LIBRARY}>:${SOCKET_LIBRARY}>
+		$<$<BOOL:${NSL_LIBRARY}>:${NSL_LIBRARY}>
+	)
+endif()
+
 # UpnpFinish() used to hang when the miniserver workers were still serving
 # connections while it stopped.  Raw sockets: on illumos they live in
 # libsocket, so the link blocks have to come after the find_library() calls.
@@ -902,6 +919,7 @@ if(NOT UPNP_ENABLE_WEBSERVER)
 		test-upnp-ssdp-type-version
 		test-upnp-ssdp-multicast-recv
 		test-upnp-ssdp-mx-cap
+		test-upnp-ssdp-search-after-reply
 		test-upnp-gena-subscribe-dos
 		test-upnp-gena-callback-hostname
 		test-upnp-gena-notify-sid
