@@ -131,6 +131,52 @@ static void send_search_result(
 	free_search_result(job);
 }
 
+/*!
+ * \brief Reads the max-age directive of a CACHE-CONTROL header.
+ *
+ * Any other directive has to be ignored (UPnP Device Architecture 2.0,
+ * sections 1.2.2 and 1.3.3).
+ *
+ * \return 0 and the value in *max_age, or -1 if there is no valid max-age.
+ */
+static int get_max_age(
+	/* [in] Value of the CACHE-CONTROL header. */
+	const memptr *hdr_value,
+	/* [out] Value of the directive. */
+	int *max_age)
+{
+	char *start = hdr_value->buf;
+	char *const end = hdr_value->buf + hdr_value->length;
+	char *p;
+	int quoted;
+	int value;
+	int pos;
+
+	while (start < end) {
+		/* a directive ends at the first comma outside of a quoted
+		 * string */
+		quoted = 0;
+		for (p = start; p < end && (quoted || *p != ','); p++) {
+			if (*p == '"')
+				quoted = !quoted;
+			else if (quoted && *p == '\\' && p + 1 < end)
+				p++;
+		}
+		if (matchstr(start,
+			    (size_t)(p - start),
+			    "%i max-age = %d %P",
+			    &value,
+			    &pos) == PARSE_OK &&
+			pos == (int)(p - start)) {
+			*max_age = value;
+			return 0;
+		}
+		start = p + 1;
+	}
+
+	return -1;
+}
+
 void ssdp_handle_ctrlpt_msg(
 	http_message_t *hmsg, struct sockaddr_storage *dest_addr, int timeout)
 {
@@ -195,12 +241,9 @@ void ssdp_handle_ctrlpt_msg(
 	expires = -1;
 	UpnpDiscovery_set_Expires(param, expires);
 	if (httpmsg_find_hdr(hmsg, HDR_CACHE_CONTROL, &hdr_value) != NULL) {
-		ret = matchstr(hdr_value.buf,
-			hdr_value.length,
-			"%imax-age = %d%0",
-			&expires);
+		ret = get_max_age(&hdr_value, &expires);
 		UpnpDiscovery_set_Expires(param, expires);
-		if (ret != PARSE_OK)
+		if (ret != 0)
 			goto end_ssdp_handle_ctrlpt_msg;
 	}
 	/* DATE */
