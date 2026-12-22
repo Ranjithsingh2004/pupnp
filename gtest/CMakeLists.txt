@@ -397,6 +397,35 @@ if (NOT WIN32 AND UPNP_BUILD_STATIC)
 		PROPERTIES RESOURCE_LOCK upnp_stack)
 endif()
 
+# regression test — the port may be left out of the HOST header of an SSDP
+# message; counts the requests through the GNU ld/lld --wrap option, so Linux
+# only, and readFromSSDPSocket() is internal, so only the static variant.
+if (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND UPNP_BUILD_STATIC)
+	add_executable(test_ssdp_host-static test_ssdp_host.cpp)
+	target_link_libraries(test_ssdp_host-static PRIVATE upnp_static GTest::gtest)
+	target_link_options(test_ssdp_host-static PRIVATE
+		-Wl,--wrap=ssdp_handle_device_request
+	)
+	target_include_directories(test_ssdp_host-static PRIVATE
+		${CMAKE_CURRENT_SOURCE_DIR}/../upnp/src/inc/
+		${CMAKE_CURRENT_SOURCE_DIR}/../upnp/src/threadutil/
+	)
+	if(HAVE_MACRO_PREFIX_MAP)
+		target_compile_options(test_ssdp_host-static
+			PRIVATE -fmacro-prefix-map=${CMAKE_SOURCE_DIR}/=
+		)
+	endif()
+	gtest_add_tests(
+		TARGET test_ssdp_host-static
+		TEST_PREFIX test-upnp-
+		TEST_SUFFIX -static
+		TEST_LIST GTEST_test_ssdp_host_static
+	)
+	# This test starts the UPnP stack, see UPNP_Add_Unit_Test.
+	set_tests_properties(${GTEST_test_ssdp_host_static}
+		PROPERTIES RESOURCE_LOCK upnp_stack)
+endif()
+
 # regression test — a recvfrom() error that is not fatal must not make
 # readFromSSDPSocket() fail; it is internal, so only the static variant.
 if (NOT WIN32 AND UPNP_BUILD_STATIC)
