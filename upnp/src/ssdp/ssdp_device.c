@@ -293,9 +293,6 @@ static int SendToCaller(
 		__FILE__, __LINE__, rc, UPNP_E_SOCKET_ERROR, "setsockopt-1x");
 		#endif /* (BSD && !__GNU__) || __APPLE__ || (__linux__ && \
 			  SO_REUSEPORT) */
-	bindrc = bind(ReplySock, res->ai_addr, res->ai_addrlen);
-	PROCESS_SOCKET_ERROR(
-		__FILE__, __LINE__, bindrc, UPNP_E_SOCKET_BIND, "bind");
 
 	switch (DestAddr->sa_family) {
 	case AF_INET:
@@ -351,9 +348,21 @@ static int SendToCaller(
 			rc,
 			UPNP_E_SOCKET_ERROR,
 			"setsockopt-3");
+		socklen = sizeof(struct sockaddr_in6);
 		break;
 		#endif
 	}
+
+	/* This socket shares the SSDP port with the one that receives the
+	 * search requests, and gets those sent to the address of this host
+	 * while it is open. Connect it as soon as it is bound, so that they go
+	 * to the other one. */
+	bindrc = bind(ReplySock, res->ai_addr, res->ai_addrlen);
+	PROCESS_SOCKET_ERROR(
+		__FILE__, __LINE__, bindrc, UPNP_E_SOCKET_BIND, "bind");
+	rc = connect(ReplySock, DestAddr, socklen);
+	PROCESS_SOCKET_ERROR(
+		__FILE__, __LINE__, rc, UPNP_E_SOCKET_CONNECT, "connect");
 
 	for (Index = 0; Index < NumPacket; Index++) {
 		ssize_t sendrc;
@@ -364,17 +373,15 @@ static int SendToCaller(
 			">>> SSDP SEND to %s >>>\n%s\n",
 			buf_ntop,
 			*(RqPacket + Index));
-		sendrc = sendto(ReplySock,
+		sendrc = send(ReplySock,
 			*(RqPacket + Index),
 			strlen(*(RqPacket + Index)),
-			0,
-			DestAddr,
-			socklen);
+			0);
 		PROCESS_SOCKET_ERROR(__FILE__,
 			__LINE__,
 			sendrc,
 			UPNP_E_SOCKET_WRITE,
-			"sendto");
+			"send");
 	}
 
 end_SendToCaller:
