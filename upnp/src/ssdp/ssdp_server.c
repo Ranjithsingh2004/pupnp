@@ -708,9 +708,12 @@ int unique_service_name(char *cmd, SsdpEvent *Evt)
 
 enum SsdpSearchType ssdp_request_type1(char *cmd)
 {
-	if (strstr(cmd, ":all"))
+	/* Compare these two as a whole: ":all" and ":rootdevice" may also be
+	 * found inside a device or service type. */
+	if (strcmp(cmd, "ssdp:all") == 0)
 		return SSDP_ALL;
-	if (strstr(cmd, ":rootdevice"))
+	if (strcmp(cmd, "upnp:rootdevice") == 0 ||
+		strcmp(cmd, "ssdp:rootdevice") == 0)
 		return SSDP_ROOTDEVICE;
 	if (strstr(cmd, "uuid:"))
 		return SSDP_DEVICEUDN;
